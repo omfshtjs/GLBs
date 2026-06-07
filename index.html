@@ -1,0 +1,1469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <title>GLB Simultaneous Animation Viewer V5</title>
+
+  <!-- Three.js module setup -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --panel: #171717;
+      --panel-2: #202020;
+      --line: #333;
+      --text: #f3f3f3;
+      --muted: #b5b5b5;
+      --accent: #2f6df6;
+      --danger: #ff7474;
+      --ok: #97e697;
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+      font-family: Arial, Helvetica, sans-serif;
+      background: #101010;
+      color: var(--text);
+      overflow-x: hidden;
+    }
+
+    header {
+      padding: 14px 16px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.2;
+    }
+
+    header p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 370px;
+      min-height: calc(100vh - 64px);
+    }
+
+    .viewer-wrap {
+      position: relative;
+      min-height: calc(100vh - 64px);
+      background: #1b1b1b;
+      overflow: hidden;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    .viewer-tip {
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      max-width: calc(100% - 24px);
+      padding: 9px 11px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.55);
+      color: #e7e7e7;
+      font-size: 12px;
+      backdrop-filter: blur(8px);
+      pointer-events: none;
+    }
+
+    .side {
+      max-height: calc(100vh - 64px);
+      overflow-y: auto;
+      background: var(--panel);
+      border-left: 1px solid var(--line);
+      padding: 12px;
+    }
+
+    .card {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 15px;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: center;
+      margin: 10px 0;
+    }
+
+    .row-full {
+      margin: 10px 0;
+    }
+
+    label,
+    .label {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    select,
+    input[type="number"],
+    input[type="text"] {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 10px;
+      border: 1px solid #444;
+      background: #111;
+      color: white;
+      font-size: 14px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+
+    input[type="color"] {
+      width: 48px;
+      height: 36px;
+      padding: 0;
+      border: 1px solid #444;
+      border-radius: 8px;
+      background: #111;
+    }
+
+    input[type="checkbox"] {
+      transform: scale(1.15);
+      accent-color: var(--accent);
+    }
+
+    .button-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    button,
+    .file-label {
+      appearance: none;
+      border: none;
+      border-radius: 10px;
+      background: var(--accent);
+      color: white;
+      padding: 9px 11px;
+      font-size: 13px;
+      cursor: pointer;
+      text-align: center;
+      user-select: none;
+    }
+
+    button.secondary {
+      background: #3a3a3a;
+    }
+
+    button.warning {
+      background: #794a00;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .file-input {
+      display: none;
+    }
+
+    .status {
+      margin-top: 9px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+      word-break: break-word;
+    }
+
+    .status .error {
+      color: var(--danger);
+    }
+
+    .status .ok {
+      color: var(--ok);
+    }
+
+    .mini {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .time-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 5px;
+    }
+
+    .timeline {
+      margin-top: 10px;
+      padding: 10px;
+      border: 1px solid #3a3a3a;
+      border-radius: 12px;
+      background: #141414;
+    }
+
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .color-chip {
+      width: 34px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid #555;
+      cursor: pointer;
+    }
+
+    .small-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .clip-list {
+      display: grid;
+      gap: 6px;
+      margin-top: 8px;
+      max-height: 140px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .clip-item {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 8px;
+      align-items: center;
+      padding: 7px 8px;
+      border: 1px solid #3a3a3a;
+      border-radius: 10px;
+      background: #151515;
+      font-size: 12px;
+    }
+
+    .clip-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .clip-duration {
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+
+
+    .source-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .source-tab {
+      background: #333;
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 13px;
+    }
+
+    .source-tab.active {
+      background: var(--accent);
+    }
+
+    .source-panel {
+      display: none;
+    }
+
+    .source-panel.active {
+      display: block;
+    }
+
+    .load-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: center;
+      margin-top: 8px;
+    }
+
+    .path-preview {
+      margin-top: 8px;
+      padding: 8px;
+      border-radius: 10px;
+      background: #121212;
+      border: 1px solid #333;
+      color: var(--muted);
+      font-size: 12px;
+      word-break: break-word;
+    }
+
+    .video-player {
+      margin-top: 8px;
+      padding: 12px;
+      border: 1px solid #3a3a3a;
+      border-radius: 14px;
+      background: #141414;
+    }
+
+    .seek-range {
+      width: 100%;
+      height: 30px;
+      margin: 0;
+    }
+
+    .player-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .icon-btn,
+    .speed-btn {
+      min-width: 42px;
+      height: 40px;
+      border-radius: 999px;
+      padding: 0 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: #333;
+      color: #fff;
+      font-size: 16px;
+      line-height: 1;
+    }
+
+    .icon-btn.main {
+      min-width: 48px;
+      height: 48px;
+      background: var(--accent);
+      font-size: 19px;
+    }
+
+    .icon-btn.active,
+    .speed-btn.active {
+      background: var(--accent);
+    }
+
+    .speed-btn {
+      margin-left: auto;
+      font-size: 13px;
+      font-weight: 700;
+      min-width: 58px;
+    }
+
+    @media (max-width: 850px) {
+      .app {
+        grid-template-columns: 1fr;
+      }
+
+      .viewer-wrap {
+        min-height: 58vh;
+        height: 58vh;
+      }
+
+      .side {
+        max-height: none;
+        border-left: none;
+        border-top: 1px solid var(--line);
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <h1>GLB Simultaneous Animation Viewer V5</h1>
+    <p>Plays all animation clips/components at the same time.</p>
+  </header>
+
+  <div class="app">
+    <section class="viewer-wrap" id="viewerWrap">
+      <canvas id="canvas"></canvas>
+
+      <div class="viewer-tip">
+        Drag to rotate • Pinch to zoom • All animation clips play together
+      </div>
+    </section>
+
+    <aside class="side">
+      <div class="card">
+        <h2>1. Load GLB</h2>
+
+        <div class="source-tabs">
+          <button id="existingSourceBtn" class="source-tab active">Existing File</button>
+          <button id="deviceSourceBtn" class="source-tab">Upload From Device</button>
+        </div>
+
+        <div id="existingSourcePanel" class="source-panel active">
+          <div class="label">Select GLB from your GitHub Pages <strong>/GLB/</strong> folder</div>
+
+          <div class="load-row">
+            <select id="existingFileSelect">
+              <option value="">Loading GLB list...</option>
+            </select>
+            <button id="loadExistingBtn">Load</button>
+          </div>
+
+          <div id="existingPathPreview" class="path-preview">
+            Folder path: <strong>GLB/</strong>
+          </div>
+
+          <p class="mini">
+            This page will try to load <strong>GLB/model-list.json</strong>. If that file is missing,
+            it will use the fallback list inside the HTML.
+          </p>
+        </div>
+
+        <div id="deviceSourcePanel" class="source-panel">
+          <label class="file-label" for="fileInput">Choose GLB / GLTF File</label>
+          <input id="fileInput" class="file-input" type="file" accept=".glb,.gltf,model/gltf-binary,model/gltf+json" />
+
+          <p class="mini">
+            This loads a local file from the user’s phone or computer. It does not upload the file anywhere.
+          </p>
+        </div>
+
+        <div class="status" id="status">
+          Loading default existing file from <strong>GLB/</strong>...
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>2. Simultaneous Animation</h2>
+
+        <div class="video-player">
+          <input id="timelineRange" class="seek-range" type="range" min="0" max="1" step="0.001" value="0" />
+
+          <div class="time-row">
+            <span id="currentTimeText">0.00s</span>
+            <span id="durationText">0.00s</span>
+          </div>
+
+          <div class="player-controls">
+            <button id="backStartBtn" class="icon-btn" title="Go back to start" aria-label="Go back to start">⏮</button>
+            <button id="playPauseBtn" class="icon-btn main" title="Play" aria-label="Play">▶</button>
+            <button id="loopBtn" class="icon-btn active" title="Loop on" aria-label="Loop on" aria-pressed="true">↻</button>
+            <button id="speedBtn" class="speed-btn" title="Playback speed" aria-label="Playback speed">1×</button>
+          </div>
+        </div>
+
+        <div class="row">
+          <label for="showClipListToggle">Show animation clips</label>
+          <input id="showClipListToggle" type="checkbox" />
+        </div>
+
+        <div id="clipList" class="clip-list" style="display:none;"></div>
+
+        <p class="mini">
+          This plays every animation clip in the GLB at once. If paused, scrubbing the timeline stays paused.
+        </p>
+      </div>
+
+      <div class="card">
+        <h2>3. Background & Light</h2>
+
+        <div class="row">
+          <label for="bgColor">Background colour</label>
+          <input id="bgColor" type="color" value="#1b1b1b" />
+        </div>
+
+        <div class="preset-row">
+          <button class="color-chip" data-color="#ffffff" style="background:#ffffff" title="White"></button>
+          <button class="color-chip" data-color="#d9d9d9" style="background:#d9d9d9" title="Light grey"></button>
+          <button class="color-chip" data-color="#1b1b1b" style="background:#1b1b1b" title="Dark"></button>
+          <button class="color-chip" data-color="#000000" style="background:#000000" title="Black"></button>
+          <button class="color-chip" data-color="#7fb7ff" style="background:#7fb7ff" title="Blue"></button>
+          <button class="color-chip" data-color="#f7e2b8" style="background:#f7e2b8" title="Warm"></button>
+        </div>
+
+        <div class="row">
+          <label for="exposureRange">Exposure</label>
+          <span id="exposureValue" class="mini">0.35</span>
+        </div>
+        <input id="exposureRange" type="range" min="0" max="2" step="0.05" value="0.35" />
+
+        <div class="row">
+          <label for="lightRange">Light intensity</label>
+          <span id="lightValue" class="mini">1.00</span>
+        </div>
+        <input id="lightRange" type="range" min="0" max="4" step="0.05" value="1" />
+      </div>
+
+      <div class="card">
+        <h2>4. Camera Auto Rotate / Pan</h2>
+
+        <div class="row">
+          <label for="autoRotateToggle">Auto rotate camera</label>
+          <input id="autoRotateToggle" type="checkbox" />
+        </div>
+
+        <div class="row">
+          <label for="rotateSpeedRange">Rotate speed</label>
+          <span id="rotateSpeedValue" class="mini">2.00×</span>
+        </div>
+        <input id="rotateSpeedRange" type="range" min="0.1" max="8" step="0.1" value="2" />
+
+        <div class="row">
+          <label for="autoPanToggle">Auto pan camera target</label>
+          <input id="autoPanToggle" type="checkbox" />
+        </div>
+
+        <div class="row">
+          <label for="panAmountRange">Auto pan amount</label>
+          <span id="panAmountValue" class="mini">0.30m</span>
+        </div>
+        <input id="panAmountRange" type="range" min="0" max="3" step="0.01" value="0.3" />
+
+        <div class="row">
+          <label for="panSpeedRange">Auto pan speed</label>
+          <span id="panSpeedValue" class="mini">1.00×</span>
+        </div>
+        <input id="panSpeedRange" type="range" min="0.1" max="5" step="0.05" value="1" />
+
+        <div class="small-grid">
+          <div>
+            <div class="label">Manual pan X</div>
+            <input id="panXRange" type="range" min="-3" max="3" step="0.01" value="0" />
+          </div>
+          <div>
+            <div class="label">Manual pan Y</div>
+            <input id="panYRange" type="range" min="-3" max="3" step="0.01" value="0" />
+          </div>
+        </div>
+
+        <div class="row-full">
+          <div class="label">Manual pan Z</div>
+          <input id="panZRange" type="range" min="-3" max="3" step="0.01" value="0" />
+        </div>
+
+        <div class="button-row">
+          <button id="frameModelBtn" class="secondary">Frame Model</button>
+          <button id="resetCameraBtn" class="warning">Reset Camera</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+    import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+    const canvas = document.getElementById("canvas");
+    const viewerWrap = document.getElementById("viewerWrap");
+
+    const fileInput = document.getElementById("fileInput");
+    const statusEl = document.getElementById("status");
+
+    const existingSourceBtn = document.getElementById("existingSourceBtn");
+    const deviceSourceBtn = document.getElementById("deviceSourceBtn");
+    const existingSourcePanel = document.getElementById("existingSourcePanel");
+    const deviceSourcePanel = document.getElementById("deviceSourcePanel");
+    const existingFileSelect = document.getElementById("existingFileSelect");
+    const loadExistingBtn = document.getElementById("loadExistingBtn");
+    const existingPathPreview = document.getElementById("existingPathPreview");
+
+    const backStartBtn = document.getElementById("backStartBtn");
+    const playPauseBtn = document.getElementById("playPauseBtn");
+    const loopBtn = document.getElementById("loopBtn");
+    const speedBtn = document.getElementById("speedBtn");
+
+    const timelineRange = document.getElementById("timelineRange");
+    const currentTimeText = document.getElementById("currentTimeText");
+    const durationText = document.getElementById("durationText");
+
+    const showClipListToggle = document.getElementById("showClipListToggle");
+    const clipList = document.getElementById("clipList");
+
+    const bgColor = document.getElementById("bgColor");
+    const exposureRange = document.getElementById("exposureRange");
+    const exposureValue = document.getElementById("exposureValue");
+    const lightRange = document.getElementById("lightRange");
+    const lightValue = document.getElementById("lightValue");
+
+    const autoRotateToggle = document.getElementById("autoRotateToggle");
+    const rotateSpeedRange = document.getElementById("rotateSpeedRange");
+    const rotateSpeedValue = document.getElementById("rotateSpeedValue");
+
+    const autoPanToggle = document.getElementById("autoPanToggle");
+    const panAmountRange = document.getElementById("panAmountRange");
+    const panAmountValue = document.getElementById("panAmountValue");
+    const panSpeedRange = document.getElementById("panSpeedRange");
+    const panSpeedValue = document.getElementById("panSpeedValue");
+
+    const panXRange = document.getElementById("panXRange");
+    const panYRange = document.getElementById("panYRange");
+    const panZRange = document.getElementById("panZRange");
+    const frameModelBtn = document.getElementById("frameModelBtn");
+    const resetCameraBtn = document.getElementById("resetCameraBtn");
+
+    const clock = new THREE.Clock();
+    const loader = new GLTFLoader();
+
+    let scene;
+    let camera;
+    let renderer;
+    let controls;
+    let hemiLight;
+    let dirLight;
+
+    let currentModel = null;
+    let mixer = null;
+    let clips = [];
+    let actions = [];
+    let objectUrl = null;
+    let maxDuration = 0;
+    let isPlaying = false;
+    let isScrubbing = false;
+    let wasPlayingBeforeScrub = false;
+    let mixerTime = 0;
+    let loopEnabled = true;
+    const speedOptions = [0.25, 0.5, 1, 1.25, 1.5, 2, 3];
+    let speedIndex = 2;
+    let playbackSpeed = speedOptions[speedIndex];
+    const END_EPSILON = 0.0001;
+
+    // Existing GLB folder setup for GitHub Pages.
+    // Put your hosted files inside /GLB/.
+    // Best option: create GLB/model-list.json beside your GLB files.
+    // Example JSON:
+    // [
+    //   "kitchen-animation.glb",
+    //   "wardrobe-demo.glb",
+    //   "window-detail.glb"
+    // ]
+    //
+    // Fallback option: edit this list directly if you do not want a JSON file.
+    const GLB_FOLDER = "GLB/";
+    const FALLBACK_EXISTING_GLB_FILES = [
+      "my-animation.glb"
+    ];
+    let modelCenter = new THREE.Vector3(0, 0, 0);
+    let modelRadius = 2;
+
+    init();
+    setupExistingFileList();
+
+    function setLoadSource(source) {
+      const existing = source === "existing";
+
+      existingSourceBtn.classList.toggle("active", existing);
+      deviceSourceBtn.classList.toggle("active", !existing);
+
+      existingSourcePanel.classList.toggle("active", existing);
+      deviceSourcePanel.classList.toggle("active", !existing);
+    }
+
+    function normalizeGlbList(data) {
+      if (Array.isArray(data)) {
+        return data
+          .map((item) => typeof item === "string" ? item : item && item.file)
+          .filter(Boolean);
+      }
+
+      if (data && Array.isArray(data.files)) {
+        return data.files
+          .map((item) => typeof item === "string" ? item : item && item.file)
+          .filter(Boolean);
+      }
+
+      return [];
+    }
+
+    function cleanFileName(fileName) {
+      return String(fileName || "")
+        .trim()
+        .replace(/^\/+/, "")
+        .replace(/^GLB\//i, "");
+    }
+
+    function populateExistingFileSelect(files) {
+      existingFileSelect.innerHTML = "";
+
+      const cleanedFiles = files
+        .map(cleanFileName)
+        .filter((file) => file.toLowerCase().endsWith(".glb") || file.toLowerCase().endsWith(".gltf"));
+
+      if (!cleanedFiles.length) {
+        const option = document.createElement("option");
+        option.value = "";
+        option.textContent = "No GLB files listed";
+        existingFileSelect.appendChild(option);
+
+        loadExistingBtn.disabled = true;
+        existingPathPreview.innerHTML = `Folder path: <strong>${GLB_FOLDER}</strong>`;
+        return;
+      }
+
+      cleanedFiles.forEach((file, index) => {
+        const option = document.createElement("option");
+        option.value = file;
+        option.textContent = file;
+        existingFileSelect.appendChild(option);
+
+        if (index === 0) {
+          existingFileSelect.value = file;
+        }
+      });
+
+      loadExistingBtn.disabled = false;
+      updateExistingPathPreview();
+
+      // Auto-load the first existing file.
+      loadSelectedExistingFile();
+    }
+
+    async function setupExistingFileList() {
+      setStatus(`Looking for <strong>${GLB_FOLDER}model-list.json</strong>...`);
+
+      try {
+        const response = await fetch(`${GLB_FOLDER}model-list.json`, { cache: "no-store" });
+
+        if (!response.ok) {
+          throw new Error("model-list.json was not found.");
+        }
+
+        const data = await response.json();
+        const files = normalizeGlbList(data);
+
+        if (!files.length) {
+          throw new Error("model-list.json has no files.");
+        }
+
+        populateExistingFileSelect(files);
+        setStatus(`Loaded GLB list from <strong>${GLB_FOLDER}model-list.json</strong>.`, "ok");
+      } catch (error) {
+        populateExistingFileSelect(FALLBACK_EXISTING_GLB_FILES);
+        setStatus(
+          `Using fallback GLB list inside the HTML. For GitHub Pages, create <strong>${GLB_FOLDER}model-list.json</strong> to list all files.`,
+          "ok"
+        );
+      }
+    }
+
+    function updateExistingPathPreview() {
+      const file = cleanFileName(existingFileSelect.value);
+      const path = file ? `${GLB_FOLDER}${file}` : GLB_FOLDER;
+      existingPathPreview.innerHTML = `Selected path: <strong>${path}</strong>`;
+    }
+
+    function loadSelectedExistingFile() {
+      const file = cleanFileName(existingFileSelect.value);
+
+      if (!file) {
+        setStatus("No existing GLB file selected.", "error");
+        return;
+      }
+
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+        objectUrl = null;
+      }
+
+      const path = `${GLB_FOLDER}${file}`;
+      updateExistingPathPreview();
+      loadModel(path);
+      setStatus(`Loading existing file: <strong>${path}</strong>`);
+    }
+
+    function init() {
+      scene = new THREE.Scene();
+
+      camera = new THREE.PerspectiveCamera(45, 1, 0.01, 1000);
+      camera.position.set(0, 1.5, 4);
+
+      renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        alpha: false,
+        powerPreference: "high-performance"
+      });
+
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+      // Softer neutral display, closer to the previous <model-viewer environment-image="neutral"> look.
+      // Linear tone mapping avoids the heavy contrast/shadowy look from ACES.
+      renderer.toneMapping = THREE.LinearToneMapping;
+      renderer.toneMappingExposure = Number(exposureRange.value);
+      renderer.setClearColor(bgColor.value);
+
+      const pmremGenerator = new THREE.PMREMGenerator(renderer);
+      scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+
+      controls = new OrbitControls(camera, canvas);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
+      controls.screenSpacePanning = true;
+      controls.autoRotate = false;
+      controls.autoRotateSpeed = Number(rotateSpeedRange.value);
+
+      // Soft fill lighting. Directional light is intentionally low to avoid harsh shadows.
+      hemiLight = new THREE.HemisphereLight(0xffffff, 0xf2f2f2, Number(lightRange.value) * 1.25);
+      scene.add(hemiLight);
+
+      dirLight = new THREE.DirectionalLight(0xffffff, Number(lightRange.value) * 0.25);
+      dirLight.position.set(3, 5, 4);
+      scene.add(dirLight);
+
+      window.addEventListener("resize", resizeRenderer);
+      resizeRenderer();
+      animate();
+    }
+
+    function setStatus(message, type = "") {
+      const className = type ? ` class="${type}"` : "";
+      statusEl.innerHTML = `<span${className}>${message}</span>`;
+    }
+
+    function formatSeconds(value) {
+      if (!Number.isFinite(value)) return "0.00s";
+      return `${value.toFixed(2)}s`;
+    }
+
+    function disposeObject(object) {
+      object.traverse((child) => {
+        if (child.geometry) child.geometry.dispose();
+
+        if (child.material) {
+          const materials = Array.isArray(child.material) ? child.material : [child.material];
+
+          materials.forEach((material) => {
+            Object.keys(material).forEach((key) => {
+              const value = material[key];
+              if (value && value.isTexture) value.dispose();
+            });
+            material.dispose();
+          });
+        }
+      });
+    }
+
+    function clearCurrentModel() {
+      if (currentModel) {
+        scene.remove(currentModel);
+        disposeObject(currentModel);
+      }
+
+      currentModel = null;
+      mixer = null;
+      clips = [];
+      actions = [];
+      maxDuration = 0;
+      mixerTime = 0;
+      isPlaying = false;
+      clipList.innerHTML = "";
+      updateTimeline();
+    }
+
+    function loadModel(url) {
+      setStatus(`Loading model...`);
+
+      clearCurrentModel();
+
+      loader.load(
+        url,
+        (gltf) => {
+          currentModel = gltf.scene;
+          scene.add(currentModel);
+
+          currentModel.traverse((child) => {
+            if (child.isMesh) {
+              child.frustumCulled = false;
+
+              const materials = Array.isArray(child.material) ? child.material : [child.material];
+              materials.forEach((material) => {
+                if (material && "envMapIntensity" in material) {
+                  material.envMapIntensity = 0.8;
+                  material.needsUpdate = true;
+                }
+              });
+            }
+          });
+
+          frameModel();
+
+          clips = gltf.animations || [];
+          setupAnimations();
+
+          if (clips.length) {
+            playAllTogether(true);
+            setStatus(`Model loaded. Playing <strong>${clips.length}</strong> animation clip(s) together.`, "ok");
+          } else {
+            setStatus("Model loaded, but no animations were found.", "error");
+          }
+        },
+        undefined,
+        (error) => {
+          console.error(error);
+          setStatus(
+            "Error loading model. Use the file picker, check the file name, or run through a local server.",
+            "error"
+          );
+        }
+      );
+    }
+
+    function setupAnimations() {
+      clipList.innerHTML = "";
+      actions = [];
+      maxDuration = 0;
+      mixerTime = 0;
+
+      if (!clips.length) {
+        playPauseBtn.disabled = true;
+        backStartBtn.disabled = true;
+        loopBtn.disabled = true;
+        speedBtn.disabled = true;
+        timelineRange.max = "1";
+        timelineRange.value = "0";
+        durationText.textContent = "0.00s";
+        currentTimeText.textContent = "0.00s";
+        return;
+      }
+
+      playPauseBtn.disabled = false;
+      backStartBtn.disabled = false;
+      loopBtn.disabled = false;
+      speedBtn.disabled = false;
+
+      mixer = new THREE.AnimationMixer(currentModel);
+
+      clips.forEach((clip, index) => {
+        maxDuration = Math.max(maxDuration, clip.duration);
+
+        const action = mixer.clipAction(clip);
+        action.enabled = true;
+        action.weight = 1;
+        action.timeScale = 1;
+        action.setLoop(loopEnabled ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
+        action.clampWhenFinished = !loopEnabled;
+        action.reset();
+        action.play();
+
+        actions.push(action);
+
+        const item = document.createElement("div");
+        item.className = "clip-item";
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = true;
+        checkbox.dataset.index = String(index);
+
+        const name = document.createElement("span");
+        name.className = "clip-name";
+        name.textContent = clip.name || `Animation ${index + 1}`;
+
+        const duration = document.createElement("span");
+        duration.className = "clip-duration";
+        duration.textContent = formatSeconds(clip.duration);
+
+        checkbox.addEventListener("change", () => {
+          action.enabled = checkbox.checked;
+          action.weight = checkbox.checked ? 1 : 0;
+
+          if (checkbox.checked && isPlaying) {
+            action.play();
+          }
+
+          updateEnabledClipStatus();
+        });
+
+        item.appendChild(checkbox);
+        item.appendChild(name);
+        item.appendChild(duration);
+        clipList.appendChild(item);
+      });
+
+      timelineRange.max = maxDuration.toString();
+      timelineRange.value = "0";
+      currentTimeText.textContent = "0.00s";
+      durationText.textContent = formatSeconds(maxDuration);
+
+      applyLoopMode();
+      applySpeed();
+    }
+
+    function formatSpeed(value) {
+      return Number.isInteger(value) ? `${value}×` : `${value.toFixed(2).replace(/0$/, "")}×`;
+    }
+
+    function enabledActionCount() {
+      return actions.filter((action) => action.enabled && action.weight > 0).length;
+    }
+
+    function updatePlaybackUI() {
+      playPauseBtn.textContent = isPlaying ? "⏸" : "▶";
+      playPauseBtn.title = isPlaying ? "Pause" : "Play";
+      playPauseBtn.setAttribute("aria-label", isPlaying ? "Pause" : "Play");
+
+      loopBtn.classList.toggle("active", loopEnabled);
+      loopBtn.title = loopEnabled ? "Loop on" : "Loop off";
+      loopBtn.setAttribute("aria-label", loopEnabled ? "Loop on" : "Loop off");
+      loopBtn.setAttribute("aria-pressed", String(loopEnabled));
+
+      speedBtn.textContent = formatSpeed(playbackSpeed);
+      speedBtn.classList.toggle("active", playbackSpeed !== 1);
+    }
+
+    function updateEnabledClipStatus() {
+      const enabled = enabledActionCount();
+      const state = isPlaying ? "Playing" : "Ready";
+      setStatus(`${state}: <strong>${enabled}</strong> of <strong>${actions.length}</strong> animation clip(s) together.`, "ok");
+      updatePlaybackUI();
+    }
+
+    function setActionLoopMode(action) {
+      action.setLoop(loopEnabled ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
+      action.clampWhenFinished = !loopEnabled;
+    }
+
+    function setAllActionsToTime(globalTime, forceLastFrame = false) {
+      if (!mixer || !actions.length || !maxDuration) return;
+
+      const clampedGlobalTime = Math.max(0, Math.min(globalTime, maxDuration));
+      mixerTime = forceLastFrame ? maxDuration : clampedGlobalTime;
+
+      actions.forEach((action, index) => {
+        const clip = clips[index];
+        const clipDuration = Math.max(clip.duration || 0, END_EPSILON);
+        const lastLocalTime = Math.max(clipDuration - END_EPSILON, 0);
+
+        action.enabled = action.weight > 0;
+        action.paused = true;
+        action.timeScale = 1;
+        setActionLoopMode(action);
+        action.play();
+
+        if (forceLastFrame) {
+          action.time = lastLocalTime;
+        } else if (loopEnabled) {
+          action.time = clampedGlobalTime >= maxDuration - END_EPSILON
+            ? lastLocalTime
+            : clampedGlobalTime % clipDuration;
+        } else {
+          action.time = Math.min(clampedGlobalTime, lastLocalTime);
+        }
+      });
+
+      mixer.update(0);
+      updateTimeline();
+    }
+
+    function playAllTogether(resetTime = false) {
+      if (!mixer || !actions.length) {
+        setStatus("No animation clips found.", "error");
+        return;
+      }
+
+      if (resetTime || (!loopEnabled && mixerTime >= maxDuration - END_EPSILON)) {
+        setAllActionsToTime(0, false);
+      }
+
+      actions.forEach((action) => {
+        action.enabled = action.weight > 0;
+        action.paused = false;
+        action.timeScale = 1;
+        setActionLoopMode(action);
+        action.play();
+      });
+
+      isPlaying = true;
+      updateEnabledClipStatus();
+    }
+
+    function pauseAll() {
+      actions.forEach((action) => {
+        action.paused = true;
+      });
+
+      isPlaying = false;
+      setStatus("Animations paused.");
+      updatePlaybackUI();
+    }
+
+    function goBackToStart() {
+      const shouldResume = isPlaying;
+      setAllActionsToTime(0, false);
+
+      if (shouldResume) {
+        playAllTogether(false);
+      } else {
+        isPlaying = false;
+        actions.forEach((action) => action.paused = true);
+        setStatus("Moved to the first frame.");
+        updatePlaybackUI();
+      }
+    }
+
+    function holdLastFrame() {
+      setAllActionsToTime(maxDuration, true);
+      actions.forEach((action) => {
+        action.paused = true;
+      });
+      isPlaying = false;
+      updateTimeline();
+      setStatus("Finished at the last frame.");
+      updatePlaybackUI();
+    }
+
+    function togglePlayPause() {
+      if (isPlaying) {
+        pauseAll();
+      } else {
+        playAllTogether(false);
+      }
+    }
+
+    function toggleLoop() {
+      loopEnabled = !loopEnabled;
+      applyLoopMode();
+
+      if (!loopEnabled && mixerTime >= maxDuration - END_EPSILON) {
+        holdLastFrame();
+      } else {
+        setStatus(loopEnabled ? "Loop enabled." : "Loop disabled.");
+      }
+
+      updatePlaybackUI();
+    }
+
+    function cycleSpeed() {
+      speedIndex = (speedIndex + 1) % speedOptions.length;
+      playbackSpeed = speedOptions[speedIndex];
+      applySpeed();
+      setStatus(`Playback speed: <strong>${formatSpeed(playbackSpeed)}</strong>`, "ok");
+    }
+
+    function applySpeed() {
+      actions.forEach((action) => {
+        action.timeScale = 1;
+      });
+      updatePlaybackUI();
+    }
+
+    function applyLoopMode() {
+      actions.forEach((action) => {
+        setActionLoopMode(action);
+      });
+      updatePlaybackUI();
+    }
+
+    function updateTimeline() {
+      if (!maxDuration) {
+        timelineRange.max = "1";
+        timelineRange.value = "0";
+        currentTimeText.textContent = "0.00s";
+        durationText.textContent = "0.00s";
+        return;
+      }
+
+      const displayTime = loopEnabled
+        ? Math.min(mixerTime % maxDuration, maxDuration)
+        : Math.min(mixerTime, maxDuration);
+
+      if (!isScrubbing) {
+        timelineRange.value = displayTime.toString();
+      }
+
+      currentTimeText.textContent = formatSeconds(displayTime);
+      durationText.textContent = formatSeconds(maxDuration);
+    }
+
+    function scrubTo(time) {
+      if (!mixer || !maxDuration) return;
+      const value = Math.max(0, Math.min(time, maxDuration));
+      setAllActionsToTime(value, value >= maxDuration - END_EPSILON);
+    }
+
+    function frameModel() {
+      if (!currentModel) return;
+
+      const box = new THREE.Box3().setFromObject(currentModel);
+      const size = box.getSize(new THREE.Vector3());
+      modelCenter = box.getCenter(new THREE.Vector3());
+
+      modelRadius = Math.max(size.x, size.y, size.z) * 0.5;
+      if (!Number.isFinite(modelRadius) || modelRadius <= 0) modelRadius = 1;
+
+      const distance = modelRadius / Math.sin(THREE.MathUtils.degToRad(camera.fov * 0.5));
+      const direction = new THREE.Vector3(0, 0.35, 1).normalize();
+
+      camera.position.copy(modelCenter).add(direction.multiplyScalar(distance * 1.4));
+      camera.near = Math.max(distance / 1000, 0.01);
+      camera.far = distance * 100;
+      camera.updateProjectionMatrix();
+
+      controls.target.copy(modelCenter);
+      controls.update();
+
+      panXRange.value = "0";
+      panYRange.value = "0";
+      panZRange.value = "0";
+    }
+
+    function resetCamera() {
+      autoPanToggle.checked = false;
+      autoRotateToggle.checked = false;
+      controls.autoRotate = false;
+      frameModel();
+      setStatus("Camera reset.");
+    }
+
+    function updateManualPan() {
+      if (autoPanToggle.checked || !controls) return;
+
+      const x = Number(panXRange.value);
+      const y = Number(panYRange.value);
+      const z = Number(panZRange.value);
+
+      controls.target.set(
+        modelCenter.x + x,
+        modelCenter.y + y,
+        modelCenter.z + z
+      );
+    }
+
+    function updateAutoPan() {
+      if (!autoPanToggle.checked || !controls) return;
+
+      const time = performance.now() / 1000;
+      const amount = Number(panAmountRange.value);
+      const speed = Number(panSpeedRange.value);
+
+      const baseX = Number(panXRange.value);
+      const baseY = Number(panYRange.value);
+      const baseZ = Number(panZRange.value);
+
+      const x = modelCenter.x + baseX + Math.sin(time * speed) * amount;
+      const y = modelCenter.y + baseY + Math.sin(time * speed * 0.7) * amount * 0.45;
+      const z = modelCenter.z + baseZ;
+
+      controls.target.set(x, y, z);
+    }
+
+    function resizeRenderer() {
+      const width = viewerWrap.clientWidth;
+      const height = viewerWrap.clientHeight;
+
+      camera.aspect = width / Math.max(height, 1);
+      camera.updateProjectionMatrix();
+
+      renderer.setSize(width, height, false);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const delta = clock.getDelta();
+
+      if (mixer && isPlaying && !isScrubbing) {
+        mixer.update(delta * playbackSpeed);
+        mixerTime += delta * playbackSpeed;
+
+        if (loopEnabled && maxDuration) {
+          mixerTime = mixerTime % maxDuration;
+        }
+
+        if (!loopEnabled && mixerTime >= maxDuration - END_EPSILON) {
+          holdLastFrame();
+        }
+      }
+
+      updateAutoPan();
+
+      controls.autoRotate = autoRotateToggle.checked;
+      controls.autoRotateSpeed = Number(rotateSpeedRange.value);
+      controls.update();
+
+      updateTimeline();
+
+      renderer.render(scene, camera);
+    }
+
+    fileInput.addEventListener("change", (event) => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+
+      objectUrl = URL.createObjectURL(file);
+      loadModel(objectUrl);
+      setStatus(`Loading device file: <strong>${file.name}</strong>`);
+    });
+
+    existingSourceBtn.addEventListener("click", () => setLoadSource("existing"));
+    deviceSourceBtn.addEventListener("click", () => setLoadSource("device"));
+    existingFileSelect.addEventListener("change", updateExistingPathPreview);
+    loadExistingBtn.addEventListener("click", loadSelectedExistingFile);
+
+    playPauseBtn.addEventListener("click", togglePlayPause);
+    backStartBtn.addEventListener("click", goBackToStart);
+    loopBtn.addEventListener("click", toggleLoop);
+    speedBtn.addEventListener("click", cycleSpeed);
+
+    function beginScrub() {
+      wasPlayingBeforeScrub = isPlaying;
+      isScrubbing = true;
+      isPlaying = false;
+
+      actions.forEach((action) => {
+        action.paused = true;
+      });
+
+      updatePlaybackUI();
+    }
+
+    function finishScrub() {
+      isScrubbing = false;
+
+      if (wasPlayingBeforeScrub && actions.length) {
+        actions.forEach((action) => {
+          if (action.enabled && action.weight > 0) {
+            action.paused = false;
+            action.play();
+          }
+        });
+
+        isPlaying = true;
+        setStatus("Scrubbed timeline. Continuing playback.", "ok");
+      } else {
+        actions.forEach((action) => {
+          action.paused = true;
+        });
+
+        isPlaying = false;
+        setStatus("Scrubbed timeline. Animation remains paused.");
+      }
+
+      wasPlayingBeforeScrub = false;
+      updatePlaybackUI();
+    }
+
+    timelineRange.addEventListener("pointerdown", beginScrub);
+
+    timelineRange.addEventListener("input", () => {
+      const value = Number(timelineRange.value);
+      scrubTo(value);
+      currentTimeText.textContent = formatSeconds(value);
+    });
+
+    timelineRange.addEventListener("pointerup", finishScrub);
+    timelineRange.addEventListener("pointercancel", finishScrub);
+    timelineRange.addEventListener("change", () => {
+      if (!isScrubbing) {
+        const value = Number(timelineRange.value);
+        scrubTo(value);
+        updatePlaybackUI();
+      }
+    });
+
+    showClipListToggle.addEventListener("change", () => {
+      clipList.style.display = showClipListToggle.checked ? "grid" : "none";
+    });
+
+    bgColor.addEventListener("input", () => {
+      renderer.setClearColor(bgColor.value);
+      viewerWrap.style.background = bgColor.value;
+    });
+
+    document.querySelectorAll(".color-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        bgColor.value = chip.dataset.color;
+        renderer.setClearColor(bgColor.value);
+        viewerWrap.style.background = bgColor.value;
+      });
+    });
+
+    exposureRange.addEventListener("input", () => {
+      const value = Number(exposureRange.value);
+      renderer.toneMappingExposure = value;
+      exposureValue.textContent = value.toFixed(2);
+    });
+
+    lightRange.addEventListener("input", () => {
+      const value = Number(lightRange.value);
+      hemiLight.intensity = value * 1.25;
+      dirLight.intensity = value * 0.25;
+      lightValue.textContent = value.toFixed(2);
+    });
+
+    autoRotateToggle.addEventListener("change", () => {
+      controls.autoRotate = autoRotateToggle.checked;
+    });
+
+    rotateSpeedRange.addEventListener("input", () => {
+      const value = Number(rotateSpeedRange.value);
+      controls.autoRotateSpeed = value;
+      rotateSpeedValue.textContent = `${value.toFixed(2)}×`;
+    });
+
+    autoPanToggle.addEventListener("change", () => {
+      if (!autoPanToggle.checked) updateManualPan();
+    });
+
+    panAmountRange.addEventListener("input", () => {
+      panAmountValue.textContent = `${Number(panAmountRange.value).toFixed(2)}m`;
+    });
+
+    panSpeedRange.addEventListener("input", () => {
+      panSpeedValue.textContent = `${Number(panSpeedRange.value).toFixed(2)}×`;
+    });
+
+    [panXRange, panYRange, panZRange].forEach((input) => {
+      input.addEventListener("input", updateManualPan);
+    });
+
+    frameModelBtn.addEventListener("click", frameModel);
+    resetCameraBtn.addEventListener("click", resetCamera);
+  </script>
+</body>
+</html>
